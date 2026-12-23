@@ -18,13 +18,13 @@ the committed JSON, not recomputed).
 | 2 | "0 FIFO violations" is a sampling artefact | 8324 of 16646 slot boundaries drop; max drop 0.3145 min |
 | 3 | Four solvers agree on the main network | Dijkstra, A\*, pruned search and brute force each match the reference on 600/600 queries; A\* expands 42.48% fewer nodes |
 | 4 | The relax threshold barely changes expansions | 12.79 vs 12.83 mean expansions even at 1e9 (n = 240); upper-bound pruning saves 20.41% |
-| 5 | Map matching halves observed-point GPS error (one simulated run) | 7.359 → 3.475 m at 18.62% actual dropout; gap-point p95 gets worse (14.137 → 16.035 m) |
+| 5 | Map matching plus isotonic regression halves observed-point GPS error (one simulated run) | 7.359 → 3.475 m at 18.62% actual dropout; gap-point p95 gets worse (14.137 → 16.035 m) |
 | 6 | Best MAE is not provably best for routing | ridge vs LSTM: +0.0146 pp, 95% CI [0.0, 0.0394], only 3/300 pairs differ |
 | 7 | The heap only pays at scale | 1.56× faster at 100 nodes, 17.03× at 4,900 |
 | — | HTTP p99 once the listen backlog fits | 0.564 / 25.6 / 18.2 ms (1 client / 16 keep-alive / 16 fresh connections) |
 
 Main limits: all data is synthetic (no real campus network or GPS traces), the predictor
-comparison is underpowered, and latencies come from one Windows machine. Sections 2, 4, 5
+comparison is underpowered, and latencies come from one Windows machine. Sections 2, 5
 and 6 each record an earlier claim of mine that the artefacts later contradicted.
 
 分时（time-dependent）校园班车路由：23 节点 / 58 有向边的动态加权图，二叉堆
@@ -51,7 +51,7 @@ HTTP 服务。**每个结论都对应 `results/` 里一份可复跑的产物；R
   重新生成的数值与提交的完全相同），拓扑按常见校园布置构造，不是长安大学的真实路网。
 - **速度历史也是合成的**（日周期 + 随机事件 + 噪声），不是真实观测。
 
-下面的数字都是在合成数据上跑出来的，除另有说明外，原始输出在 `results/` 里；延迟是在一台 Windows 电脑上测的。
+下面的数字都是在合成数据上跑出来的，大部分的原始输出在 `results/` 里；延迟是在一台 Windows 电脑上测的。
 
 ---
 
@@ -242,7 +242,7 @@ n = 240 次查询（40 组 OD × 6 个出发时刻）。这和第 3 节的 600 �
 - **地图匹配加保序回归把观测点误差砍掉一半以上**（7.36 → 3.48 m）。投影消掉横向噪声，
   保序回归再压掉一部分沿路方向的噪声，与丢不丢点无关——**第一版完全看不到这一层，因为它没有噪声。**
 - **丢失点的均值也降了**（三档都降）；**p95 在 15% 和 30% 两档变差，在 5% 那档变好**。
-  变差的点都在同一段 26 点的连丢里：车刚出站、正在加速，插值却按匀速推进。这里只跑了
+  把 p95 拉高的点都在同一段 26 点的连丢里：车刚出站、正在加速，两种方法都按匀速插值，都会把位置算得偏前。匹配后反而更差，是因为这组噪声恰好让朴素插值的起点落在车后面，抵消了一部分误差。这里只跑了
   一组随机噪声，不能当成方法本身的性质。
 - 单调约束**不能用 `np.maximum.accumulate`**。累积最大值只会抬高、从不下调，把对称
   噪声整流成**系统性前偏**。换成**保序回归**（PAVA）后，15% 那档的保留点从 4.89 m 降到 3.48 m。
@@ -436,9 +436,9 @@ NOTICE.md                 合成数据声明与第三方依赖许可证
 2. **预测器那一节的实验功效不足**：300 个配对里，和最好者选了不同路的，ridge 只有 3 个、seasonal 只有 6 个，
    "不显著"应读作"这个实验分不出来"，不是"已证明等价"。
 3. **两种 GPS 补偿在丢点期间都按匀速推进**，不知道车在加减速或停站，这一点没有修。
-   第 5 节只跑了一组随机噪声，其中 15% 和 30% 两档的丢失点 p95 比朴素插值差。
+   第 5 节只跑了一组随机噪声，其中 15% 和 30% 两档，匹配+弧长的丢失点 p95 比朴素插值差。
 4. **延迟数字只对本机有意义**，不参与任何跨机器比对。
-5. **本仓有四节结论是我自己先前说法的更正**（FIFO 的论证、松弛阈值的消融设计、
+5. **本仓有三节结论是我自己先前说法的更正**（FIFO 的论证、
    GPS 那节的模拟器、预测器那节的结算口径），更正连同错法一起留在文里；延迟一节的
    尾部归因也在 2026-11-03 改过（见那一节）。
 6. **`scripts/check_readme.py` 只核它列出的那些数字**（条数写在本页开头，条数本身也在

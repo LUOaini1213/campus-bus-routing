@@ -8,7 +8,7 @@
 
 速度剖面 = 自由流速度 × 拥堵因子(时刻)，拥堵因子按早晚高峰双峰形状生成，
 主路比支路更受影响；再加一点确定性的伪随机扰动（固定种子，可复现）。
-生成后强制 FIFO（见 network.enforce_fifo）。
+生成后按采样步长（2.5 min）检查并修正 FIFO（见 network.enforce_fifo）；更细的违反仍然存在，见 README 第 2 节。
 
     python scripts/build_network.py
 """

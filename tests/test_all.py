@@ -34,7 +34,7 @@ class NetworkShape(unittest.TestCase):
     def test_check_fifo_actually_catches_a_violation(self):
         """构造一条长边 + 速度陡升，check_fifo 必须报错，enforce_fifo 必须修好。
 
-        这条测试的存在是因为真网上 FIFO 从不违反（最坏单边行程 < 槽宽），
+        这条测试的存在是因为 check_fifo 在真网上一条违反也看不见（违反的幅度小于采样步长），
         没有它，那两个函数就等于没被验证过。
         """
         nodes = {"a": (0.0, 0.0), "b": (8000.0, 0.0)}          # 8 km，一条边

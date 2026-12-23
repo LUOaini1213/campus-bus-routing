@@ -85,8 +85,9 @@ class Network:
         （50%）如此，但最大下降只有 0.3145 min，远小于默认 step = 2.5 min，
         所以采样器一个也看不见（见 `max_boundary_drop()`）。
 
-        真正让 Dijkstra 可用的不是"违反数为 0"，而是**违反的幅度有上界**：
-        次优性被 `max_boundary_drop()` 界住。README 第 2 节按这个口径写。
+        所以 Dijkstra 在本网上没有最优性保证。它可用，靠的是违反的幅度小
+        （单条边最多倒退 `max_boundary_drop()`），以及实测 600/600 与不假设 FIFO 的
+        简单路径穷举一致。README 第 2 节按这个口径写。
         """
         bad = []
         step = BUCKET_MIN / samples_per_bucket
@@ -103,11 +104,11 @@ class Network:
         return bad
 
     def max_boundary_drop(self) -> float:
-        """槽边界上到达时刻的最大下降量（分钟）——连续 FIFO 违反的幅度上界。
+        """单条边在槽边界上到达时刻的最大下降量（分钟）。
 
         对每条边、每个槽边界，比较刚好在边界前后进入的两辆车的到达时刻。
-        这个量与采样步长无关，是剖面自身的性质，也是 Dijkstra 在本网上
-        次优性的上界。
+        这个量与采样步长无关，是剖面自身的性质。它不是整条路径次优性的上界：
+        几条边的倒退可以叠加，晚一点到还可能错过后面的好时段。
         """
         worst = 0.0
         for e in self.edges:

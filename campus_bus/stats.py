@@ -2,9 +2,9 @@
 """配对自助置信区间。**纯标准库，不用 numpy。**
 
 为什么不用 numpy：`numpy.random.Generator`（PCG64）的**流**只在同一个 feature
-release 内承诺稳定（NEP 19），跨大版本可以变。而这个仓要建成公开仓、CI 跑
-ubuntu-latest 装的是最新 numpy——一旦 `Generator` 的实现变了，自助重抽的结果
-就变，`bench_all.py --check` 直接红，而根因跟代码毫无关系。
+release 内承诺稳定（NEP 19），跨大版本可以变。CI 现在锁定了 numpy 版本，但以后
+升级时，一旦 `Generator` 的实现变了，自助重抽的结果就变，`bench_all.py --check`
+直接红，而根因跟代码毫无关系。
 
 `random.Random(seed)`（Mersenne Twister）是 CPython 的稳定契约，同一份输入在
 任何机器、任何 Python 3.x 上逐位一致。同门的 navsim-ability-ladder 也是这么做的。

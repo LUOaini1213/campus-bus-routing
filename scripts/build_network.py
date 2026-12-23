@@ -146,9 +146,9 @@ def main() -> int:
     print("但连续意义上的 FIFO 违反: **%d** 个槽边界，最大下降 %.4f min。"
           % (net.boundary_drop_count(), net.max_boundary_drop()))
     print("  -> 「违反数 0」是采样分辨率的产物，不是结构保证。分段常速剖面在槽边界上")
-    print("     几乎必然违反连续 FIFO；真正让 Dijkstra 可用的是**违反幅度有上界**，")
-    print("     次优性被上面那个 %.4f min 界住。详见 README 第 2 节与 network.check_fifo 的 docstring。"
-          % net.max_boundary_drop())
+    print("     几乎必然违反连续 FIFO，所以 Dijkstra 在这张网上没有最优性保证；它可用，靠的是")
+    print("     违反的幅度小，以及实测与不假设 FIFO 的穷举一致。详见 README 第 2 节与")
+    print("     network.check_fifo 的 docstring。")
     print("（check_fifo / enforce_fifo 由 tests/test_all.py 用一条构造的 8 km 长边验证。）")
     assert not unreachable, "存在入度为 0 的节点：%s" % unreachable
     return 0

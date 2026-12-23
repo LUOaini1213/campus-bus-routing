@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把 README 里出自 `results/` 的数字逐个回算一遍，对不上就报错。
+"""核对下面列出的 README 数字，大多对照 `results/`，对不上就报错。
 
     python scripts/check_readme.py
 
@@ -249,13 +249,14 @@ def main() -> int:
 
     # 规模表整行核对：原来只核 4,900 那行的加速比，38.25% 写成 38.3% 就没被拦住。
     small = load("scaling.json")["main_network"]
-    want("规模 · 主网上看不出差别", r"60 组 OD 平均只展开\s+([\d.]+) 个节点，线性扫描的用时是堆版的 ([\d.]+) 倍",
+    want("规模 · 主网上看不出差别", r"60 组 OD 都在 7:40 出发，平均只展开\s+([\d.]+) 个节点，线性扫描的用时是堆版的 ([\d.]+) 倍",
          [small["expansions_mean"], small["linear_over_heap_x"]])
     for row in scaling:
         relaxed = row["threshold_0p25"]
         head = r"\| %s \| %s \| ([\d.]+) ms \| " % (format(row["nodes"], ","), format(row["edges"], ","))
         tail = r"([\d.]+)% \| ([−+])([\d.]+)% / (\d+)-12 \|"
-        saved = [row["astar_saving_pct"], "−" if relaxed["saving_pct"] < 0 else "+", abs(relaxed["saving_pct"]),
+        # 产物里的 38.25 和 26.75 恰好在两个一位小数的正中间，按容差比两边都会放行，这一格改为按写法比。
+        saved = ["%.1f" % row["astar_saving_pct"], "−" if relaxed["saving_pct"] < 0 else "+", abs(relaxed["saving_pct"]),
                  int(relaxed["optimal"].split("/")[0])]
         if row["linear_ms_mean"] is None:
             want("规模 · %d 节点那一行" % row["nodes"], head + r"太慢未测 \| — \| " + tail, [row["heap_ms_mean"]] + saved)
@@ -271,7 +272,7 @@ def main() -> int:
     f = bench["fleet"]
     want("车队 · 周期与规模", r"运行 ([\d.]+) min、间隔 4 min、折返 3 min",
          [f["cycle_peak_min"]])
-    want("车队 · 少一辆需降", r"少一辆车需要周期时间降 \*\*([\d.]+)%\*\*",
+    want("车队 · 少一辆需降", r"少一辆车需要运行时间降 \*\*([\d.]+)%\*\*",
          [f["peak"]["reduction_needed_pct"]])
     # 车队台阶表原本一个格子都没进回算——26.81 改成 96.81 也是绿的。
     ladder = f["ladder_peak"]
@@ -343,7 +344,8 @@ def main() -> int:
           boot["ridge"]["n_differing"], 300])
     want("首屏 · 堆", r"([\d.]+)× faster at 100 nodes, ([\d.]+)× at 4,900",
          [sc[100]["heap_speedup_x"], sc[4900]["heap_speedup_x"]])
-    want("首屏 · HTTP p99", r"\| HTTP p99 once the listen backlog fits \| ([\d.]+) / ([\d.]+) / ([\d.]+) ms",
+    want("首屏 · HTTP p99", r"\| HTTP p99 once the listen backlog fits \| ([\d.]+) / ([\d.]+) / ([\d.]+) ms "
+         r"\(1 client / 16 keep-alive / 16 fresh connections\)",
          [c1k["latency_ms"]["p99"], c16k["latency_ms"]["p99"], c16f["latency_ms"]["p99"]])
 
     # README 里声明的测试个数必须等于 tests/ 里真实的测试方法数。
@@ -394,7 +396,7 @@ def main() -> int:
     # 这种自述一旦和实现脱节，就又成了一句不可核验的声明——这里把它也算进来，
     # N 必须等于这次真的核过的条数（含这两条自检本身）。
     declared = checked + 2
-    want("自述 · 中文回算条数", r"README 的 (\d+) 个数字逐个回算", [declared])
+    want("自述 · 中文回算条数", r"README 的 (\d+) 个数字逐个核对", [declared])
     want("自述 · 英文回算条数", r"re-checks (\d+) numbers", [declared])
 
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")

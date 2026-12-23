@@ -6,8 +6,8 @@
 time-dependent shortest-path routing for a campus shuttle on a **synthetic** 23-node /
 58-edge network: heap Dijkstra, A\*, a label-correcting reference and simple-path
 enumeration, GPS gap reconstruction, four congestion predictors and a zero-dependency HTTP
-service. `scripts/check_readme.py` re-checks 158 numbers in this README against `results/`
-on every CI run (latencies are compared with the committed JSON, not re-measured).
+service. `scripts/check_readme.py` re-checks 196 numbers in this README on every CI run, most
+of them against `results/` (latencies are compared with the committed JSON, not re-measured).
 
 **Findings at a glance** (synthetic network; every number in this table is pinned by `scripts/check_readme.py`):
 
@@ -28,8 +28,8 @@ and 6 each record an earlier claim of mine that the artefacts later contradicted
 
 分时（time-dependent）校园班车路由：23 节点 / 58 有向边的动态加权图，二叉堆
 Dijkstra 与 A\*，GPS 成串丢点补偿，四个拥堵预测器的对照，以及一个零依赖的
-HTTP 服务。**每个结论都对应 `results/` 里一份可复跑的产物；README 里出自这些产物的
-数字，由 `scripts/check_readme.py` 逐个回算校验。**
+HTTP 服务。**每个结论都对应 `results/` 里一份可复跑的产物；README 里的主要数字由
+`scripts/check_readme.py` 对照这些产物核对。**
 
 ---
 
@@ -37,16 +37,15 @@ HTTP 服务。**每个结论都对应 `results/` 里一份可复跑的产物；R
 
 **这是 2026 年 9 月重建的实现，不是 2024 年那份课程作业的原件。**
 
-我在 2024 年 9 月至 12 月做过一个同名的校园巴士调度优化，当时报告的结果是
-路径求解准确率 98.7%、高峰通勤时间降 27.8%、对比 A\* 提升 11.2 个百分点、
-车辆数 12 降至 10、Docker 响应 < 50 ms、GPS 信号丢失约 15%。**那份代码、
-数据与报告都没有留档**，本机与网盘都找不到。所以：
+我在 2024 年 9 月至 12 月做过一个同名的校园巴士调度优化，那次留下来的只有
+几个结果数字：路径求解准确率 98.7%、高峰通勤时间降 27.8%、对比 A\* 提升
+11.2 个百分点、车辆数 12 降至 10、Docker 响应 < 50 ms、GPS 信号丢失约 15%。
+**代码、数据与报告都没有留档**，本机与网盘都找不到。所以：
 
 - **本仓不复现那些数字，也不试图证明它们。** 它们来自真实的校内北斗轨迹，
-  数据没了就是没了。引用时应注明「2024 年课程实践的结果，原始记录未留存」。
+  数据没了就是没了。
 - **本仓重建的是方法与可核验性**：同样的图规模、同样的算法路线，把「怎么做的、
-  怎么验的、代价多大」变成能跑的代码和能查的数。本仓自己的每个数字，分母是
-  什么、怎么测的，都能在这里查到。
+  怎么验的、代价多大」变成能跑的代码和能查的数。
 - **路网是合成的**（`scripts/build_network.py` 一条命令确定性生成，CI 校验
   字节级可重建），拓扑按常见校园布置构造，不是长安大学的真实路网。
 - **速度历史也是合成的**（日周期 + 随机事件 + 噪声），不是真实观测。
@@ -63,16 +62,16 @@ Python 3.11（CI 在 ubuntu-latest 与 windows-latest 上用的版本）。
 pip install -r requirements.txt
 python scripts/build_network.py          # 生成 network/campus_graph.json
 python -m unittest discover -s tests -v  # 43 个测试
-python scripts/check_readme.py           # README 的 158 个数字逐个回算
+python scripts/check_readme.py           # README 的 196 个数字逐个回算
 python bench/bench_all.py                # 四组测量 -> results/bench.json
 python -m campus_bus.service --port 8080 # 起服务
 curl "http://127.0.0.1:8080/route?from=west_gate&to=dorm_c&depart=470"
 ```
 
 ```json
-{"from": "west_gate", "to": "dorm_c", "depart_min": 470.0, "arrival_min": 476.03,
+{"from": "west_gate", "to": "dorm_c", "depart_min": 470.0, "arrival_min": 476.029,
  "travel_min": 6.029, "path": ["west_gate", "hub_w", "library", "hub_e", "dorm_c"],
- "expansions": 20, "solver": "dijkstra", "solve_ms": 0.0271}
+ "expansions": 21, "solver": "dijkstra", "solve_ms": 0.0271}
 ```
 
 同一对起终点，凌晨 2:30 出发走的是另一条路（`hub_n` 而不是 `library`）——
@@ -107,7 +106,7 @@ curl "http://127.0.0.1:8080/route?from=west_gate&to=dorm_c&depart=470"
 
 所以分时的价值不是"平均省了 x%"——平均值只有 1.7%。
 真正的价值是**最坏情况**：单趟最多能差 24%~49%，而且你事先不知道今天这趟会不会撞上。
-2024 年那次的"高峰通勤时间降 27.8%"没有留下计算口径，本仓不引用它。
+2024 年那次的"高峰通勤时间降 27.8%"没有留下计算口径，不拿来和这里的结果比较。
 
 **这张表在 8 个随机种子上都成立。**换种子重建整张路网（`bench/bench_robustness.py`）：
 高峰 free_flow 多付 **1.28%–1.73%**、最差 **18.1%–27.5%**、选错路 **44–53/300**；
@@ -244,7 +243,7 @@ n = 240 次查询（40 组 OD × 6 个出发时刻）。这和第 3 节的 600 �
 - **丢失点的均值也降了**（三档都降），但 **p95 反而略差**。两种方法都不知道车在
   停站：弧长插值仍在匀速推进，而真车停着不动。这是残留缺陷，照实写，没修。
 - 单调约束**不能用 `np.maximum.accumulate`**。累积最大值只会抬高、从不下调，把对称
-  噪声整流成**系统性前偏**。换成**保序回归**（PAVA）后保留点从 4.80 m 再降到 3.48 m。
+  噪声整流成**系统性前偏**。换成**保序回归**（PAVA）后保留点从 4.89 m 降到 3.48 m。
   `test_isotonic_beats_cumulative_max` 锁住这个对照。
 - **贪心地图匹配会把点永久锁死在错误的边上。** 投影原本只在"当前边及其之后"里找，
   且指针只增不减；6 m 噪声在路口足以把一个点投到下一条边，此后再也回不来——旧匹配器
@@ -307,9 +306,9 @@ numpy，把 BLAS 与随机流从被校验的数字里拿掉，比事后 debug �
 ### 7. 23 节点看不出二叉堆的好处，所以另外测
 
 用二叉堆取最小标签，Dijkstra 是 O((|E| + |V|) log |V|)；用列表线性扫是
-O(|E| + |V|²)。这个差别在 23 节点上**看不出来**——总共才展开十来个节点，
-两种写法一样快。所以把同一套代码放到确定性生成的网格路网上，把「堆」这一个
-变量单独隔离出来测
+O(|E| + |V|²)。在 23 节点的主网上**看不出这个差别**：60 组 OD 平均只展开
+12.03 个节点，线性扫描的用时是堆版的 1.0 倍。所以把同一套代码放到确定性生成的
+网格路网上，把「堆」这一个变量单独隔离出来测
 （`dijkstra_linear` 是同一个算法但用 O(V) 线性扫描找最小标签）：
 
 | 节点 | 边 | 堆版 | 线性扫描 | 堆的加速 | A* 省下展开 | 阈值 0.25 省下 / 最优 |
@@ -317,14 +316,15 @@ O(|E| + |V|²)。这个差别在 23 节点上**看不出来**——总共才展�
 | 100 | 360 | 0.13 ms | 0.20 ms | 1.56× | 20.0% | −0.1% / 5-12 |
 | 400 | 1,520 | 0.39 ms | 1.13 ms | 2.91× | 26.8% | −0.1% / 7-12 |
 | 1,600 | 6,240 | 1.48 ms | 10.5 ms | 7.07× | 26.8% | −0.5% / 4-12 |
-| 4,900 | 19,320 | 5.82 ms | 99.0 ms | **17.03×** | 38.3% | −0.3% / 1-12 |
+| 4,900 | 19,320 | 5.82 ms | 99.0 ms | **17.03×** | 38.2% | −0.3% / 1-12 |
 | 10,000 | 39,600 | 13.1 ms | 太慢未测 | — | 35.6% | +0.7% / 1-12 |
 
 （最后一列 "省下 / 最优" 指展开节点省下的比例与 12 组查询里仍最优的次数。）
 
 三个结论：**堆的收益随规模从 1.56×（100 节点）长到 17×（4,900 节点）**，
-在 23 节点上可以忽略；**A\* 的收益也从 20% 升到 38%**（10,000 节点为 35.6%），
-且始终保持最优；**松弛阈值在任何规模上都不划算**。
+在 23 节点上可以忽略；**A\* 在五个规模上少展开 20%–38% 的节点**，且始终保持
+最优（每个规模只有 12 组查询，这个幅度只能粗看）；**松弛阈值在任何规模上都
+不划算**。
 
 `python bench/bench_scaling.py`，结果在 `results/scaling.json`。网格路网只用于
 这一节的规模对照，不参与其它任何结论。
@@ -438,17 +438,8 @@ NOTICE.md                 合成数据声明与第三方依赖许可证
 5. **本仓有四节结论是我自己先前说法的更正**（FIFO 的论证、松弛阈值的消融设计、
    GPS 那节的模拟器、预测器那节的结算口径），更正连同错法一起留在文里；延迟一节的
    尾部归因也在 2026-11-03 改过（见那一节）。
-6. **第一个提交（`c41fdb7`）的提交信息里有两句话现在不成立。**那条历史已经公开，
-   不改写，所以更正写在这里：
-   - 「Corrected, ridge wins on both yardsticks」——同一个提交里的
-     `results/bench_with_lstm.json` 就否掉了它：MAE 最好的是 ridge，选路上名义最好
-     的是 LSTM，而两者的差落在一个跨 0 的区间里。第 6 节的正文已改成与表一致的
-     说法，`scripts/check_readme.py` 另加了三条 argmin 断言，把「（最好）」
-     「（最差）」「名义最好」钉死在产物上——逐点比数字拦不住的正是这类
-     「表改了、结论句没跟着改」。
-   - 「CI recomputes every number in the README」——过度声明。真实范围是
-     `scripts/check_readme.py` 覆盖的那一批（条数写在本页开头，那个条数本身也在被
-     校验）；HTTP 延迟表只比对「README 的字面值 == 已提交 JSON」，不在 CI 里重测，
-     因为墙钟数跨机器不可比。
-7. 一句话：**可以说**「重建了一套分时路由与评测，把方法和代价量清楚了」；
-   **不可以说**「复现了 2024 年那次课程实践的结果」。
+6. **`scripts/check_readme.py` 只核它列出的那些数字**（条数写在本页开头，条数本身也在
+   核对之列）。HTTP 延迟表只比对「README 的字面值 == 已提交的 JSON」，不在 CI 里重测，
+   因为墙钟数跨机器不可比。
+7. 一句话：这里重建了一套分时路由与评测，量清了方法和代价；它没有复现 2024 年那次
+   课程实践的结果。

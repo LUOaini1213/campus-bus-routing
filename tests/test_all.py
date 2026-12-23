@@ -352,8 +352,11 @@ class GPSCompensation(unittest.TestCase):
             cummax = gps.compensate(NET, traj, obs, keep, "arclength", self.PATH)
         finally:
             gps._pava = real
-        self.assertLess(gps.errors(traj, arc, keep)["gap"]["mean_m"],
-                        gps.errors(traj, cummax, keep)["gap"]["mean_m"])
+        new, old = gps.errors(traj, arc, keep), gps.errors(traj, cummax, keep)
+        self.assertLess(new["gap"]["mean_m"], old["gap"]["mean_m"])
+        # README 第 5 节引用的一对数：保留点 4.89 m -> 3.48 m
+        self.assertAlmostEqual(old["kept"]["mean_m"], 4.886, places=2)
+        self.assertAlmostEqual(new["kept"]["mean_m"], 3.475, places=2)
 
     def test_pava_is_monotone_and_length_preserving(self):
         for y in ([1, 3, 2, 4], [5, 4, 3, 2, 1], [2, 1, 4, 3, 6, 5], [1.0]):

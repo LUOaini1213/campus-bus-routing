@@ -57,7 +57,8 @@ def close(shown: str, expected: float) -> bool:
 
     需要吸收重跑抖动的是 `bench_all.py --check`（重跑 vs 已提交），那边留了 1e-6。
     """
-    return abs(float(shown) - expected) <= half_ulp(shown)
+    # 1e-9 只吸收二进制表示误差：26.75 展示成 26.8 时，差值算出来是 0.0500000000000007。
+    return abs(float(shown) - expected) <= half_ulp(shown) + 1e-9
 
 
 def main() -> int:
@@ -246,9 +247,26 @@ def main() -> int:
     want("功效 · 反解的配对数", r"配对数至少得 \*\*(\d+)\*\* 个",
          [power["design"]["min_pairs_at_observed_rate"]])
 
+    # 规模表整行核对：原来只核 4,900 那行的加速比，38.25% 写成 38.3% 就没被拦住。
+    small = load("scaling.json")["main_network"]
+    want("规模 · 主网上看不出差别", r"60 组 OD 平均只展开\s+([\d.]+) 个节点，线性扫描的用时是堆版的 ([\d.]+) 倍",
+         [small["expansions_mean"], small["linear_over_heap_x"]])
+    for row in scaling:
+        relaxed = row["threshold_0p25"]
+        head = r"\| %s \| %s \| ([\d.]+) ms \| " % (format(row["nodes"], ","), format(row["edges"], ","))
+        tail = r"([\d.]+)% \| ([−+])([\d.]+)% / (\d+)-12 \|"
+        saved = [row["astar_saving_pct"], "−" if relaxed["saving_pct"] < 0 else "+", abs(relaxed["saving_pct"]),
+                 int(relaxed["optimal"].split("/")[0])]
+        if row["linear_ms_mean"] is None:
+            want("规模 · %d 节点那一行" % row["nodes"], head + r"太慢未测 \| — \| " + tail, [row["heap_ms_mean"]] + saved)
+        else:
+            want("规模 · %d 节点那一行" % row["nodes"], head + r"([\d.]+) ms \| \**([\d.]+)×\** \| " + tail,
+                 [row["heap_ms_mean"], row["linear_ms_mean"], row["heap_speedup_x"]] + saved)
     sc = {row["nodes"]: row for row in scaling}
-    want("规模 · 4900 节点堆加速", r"\| 4,900 \| [\d,]+ \| [\d.]+ ms \| [\d.]+ ms \| \*\*([\d.]+)×\*\*",
-         [sc[4900]["heap_speedup_x"]])
+    want("规模 · 结论里的加速比", r"从 ([\d.]+)×（100 节点）长到 (\d+)×（4,900 节点）",
+         [sc[100]["heap_speedup_x"], str(round(sc[4900]["heap_speedup_x"]))])
+    savings = [row["astar_saving_pct"] for row in scaling]
+    want("规模 · A\\* 少展开的范围", r"少展开 (\d+)%–(\d+)% 的节点", [str(round(min(savings))), str(round(max(savings)))])
 
     f = bench["fleet"]
     want("车队 · 周期与规模", r"运行 ([\d.]+) min、间隔 4 min、折返 3 min",
@@ -265,8 +283,8 @@ def main() -> int:
              n_expected=3, idx=i - 1)
 
     # --- HTTP 延迟表 ---------------------------------------------------------
-    # 这张表对应「Docker 响应 < 50 ms」一节，却是覆盖最差的一张：12 个数字
-    # 一个都没进回算，实测把 17.7 写成 177、515 写成 5，check_readme 照样退出 0。
+    # 「Docker 部署响应 < 50 ms」一节的表原来覆盖最差：12 个数字一个都没进回算，
+    # 实测把 17.7 写成 177、515 写成 5，check_readme 照样退出 0。
     # 延迟值本身跨机器不可比（`bench_all.py` 的 EXEMPT_SUFFIX 就是为此），但
     # 「README 的字面值 == 已提交 JSON」这件事与本机性能无关，CI 里比它是安全的。
     c1k, c16k, c16f = (load("service_c1_keep.json"), load("service_c16_keep.json"),
@@ -385,7 +403,7 @@ def main() -> int:
         for p in problems:
             print("  " + p)
         return 1
-    print("ok: README 的 %d 个数字全部与 results/ 对得上（另有 %d 条结构性断言）"
+    print("ok: README 的 %d 个数字全部核对通过（大多对照 results/，另有 %d 条结构性断言）"
           % (checked, structural))
     return 0
 

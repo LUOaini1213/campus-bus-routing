@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""规模实验：23 节点太小，小到看不出任何算法选择的差别。
+"""规模实验：23 节点太小，看不出堆和线性扫描的差别。
 
 用二叉堆取最小标签是 O((|E| + |V|) log |V|)，用列表线性扫是 O(|E| + |V|²)。
-在 23 节点上看不出这个差别——总共才展开十来个节点，两种写法一样快。所以这里把
-同一套代码放到 10² ~ 10⁴ 节点的网格路网上，量三件事：
+在 23 节点的主网上看不出这个差别：一次查询平均只展开 12 个节点（`main_network()`
+量这一组）。所以这里把同一套代码放到 10² ~ 10⁴ 节点的网格路网上，量三件事：
 
   1. 堆 vs 线性扫描的实际差距，看它从多大规模开始才值得说；
   2. A* 相对 Dijkstra 省下的展开随规模怎么变；
@@ -12,6 +12,7 @@
 网格路网是合成的、确定性生成的，只用来做规模对照，不参与其它结论。
 
     python bench/bench_scaling.py --out results/scaling.json
+    python bench/bench_scaling.py --main-only        # 只重测 23 节点那一组，规模表不动
 """
 from __future__ import annotations
 
@@ -91,6 +92,25 @@ def dijkstra_linear(net: Network, src: str, dst: str, depart: float):
     return best.get(dst, INF), expansions
 
 
+def main_network(repeats: int = 60) -> dict:
+    """同一个对比放在 23 节点的主网上：每组 OD 重复 `repeats` 次，取最快的一次。"""
+    net = Network.load(ROOT / "network" / "campus_graph.json")
+    pairs = json.loads((ROOT / "bench" / "od_pairs.json").read_text(encoding="utf-8"))["60_5"]
+    ms = {dijkstra: [], dijkstra_linear: []}
+    for s, t in pairs:
+        for f in ms:
+            best = INF
+            for _ in range(repeats):
+                t0 = time.perf_counter(); f(net, s, t, 460.0)
+                best = min(best, time.perf_counter() - t0)
+            ms[f].append(best * 1000)
+    heap, linear = statistics.mean(ms[dijkstra]), statistics.mean(ms[dijkstra_linear])
+    return {"nodes": net.n_nodes(), "edges": net.n_edges(), "queries": len(pairs), "repeats": repeats,
+            "expansions_mean": round(statistics.mean(dijkstra(net, s, t, 460.0).expansions for s, t in pairs), 2),
+            "heap_ms_mean": round(heap, 4), "linear_ms_mean": round(linear, 4),
+            "linear_over_heap_x": round(linear / heap, 2)}
+
+
 def _pairs(net: Network, k: int, seed: int):
     import numpy as np
     rng = np.random.default_rng(seed)
@@ -103,7 +123,15 @@ def main() -> int:
     ap.add_argument("--sides", type=int, nargs="+", default=[10, 20, 40, 70, 100])
     ap.add_argument("--queries", type=int, default=12)
     ap.add_argument("--out", default=str(ROOT / "results" / "scaling.json"))
+    ap.add_argument("--main-only", action="store_true", help="只重测 23 节点主网那一组，保留文件里的规模表")
     args = ap.parse_args()
+
+    if args.main_only:
+        out = json.loads(Path(args.out).read_text(encoding="utf-8"))
+        out["main_network"] = main_network()
+        print(json.dumps(out["main_network"], ensure_ascii=False))
+        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        return 0
 
     rows = []
     for side in args.sides:
@@ -139,7 +167,7 @@ def main() -> int:
         rows.append(row)
         print(json.dumps(row, ensure_ascii=False))
 
-    out = {"rows": rows,
+    out = {"rows": rows, "main_network": main_network(),
            "note": ("网格路网仅用于规模对照，不参与其它结论。线性扫描版只跑到 "
                     "4900 节点，再大就太慢了。")}
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

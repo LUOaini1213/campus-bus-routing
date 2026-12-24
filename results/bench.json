@@ -87,7 +87,7 @@
     "max_loss_min": null
    }
   ],
-  "note": "**这个消融是无效的，而且无效性是实现位置决定的。**阈值加在松弛条件 `arr < cur - thr` 上，而节点首次被发现时 cur = INF，INF - thr 仍是 INF，所以它永远挡不住首次入堆——展开数的下界恒等于可达节点数。把阈值开到 1e9 （彻底退化）展开仍几乎不降，就是证据。真正能减少展开的是**上界剪枝**（dijkstra(..., prune=True)），见 routing 组的 prune_expansion_saving_pct。"
+  "note": "**在这张网上，松弛阈值几乎省不下展开。**阈值加在松弛条件 `arr < cur - thr` 上，而节点首次被发现时 cur = INF，INF - thr 仍是 INF，所以它挡不住首次入堆，只会让标签变差、改变出堆次序。阈值开到 1e9 （彻底退化）展开仍几乎不降。真正能减少展开的是**上界剪枝**（dijkstra(..., prune=True)），见 routing 组的 prune_expansion_saving_pct。"
  },
  "gps": {
   "n_points": 435,

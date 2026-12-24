@@ -96,5 +96,15 @@
    }
   }
  ],
- "note": "网格路网仅用于规模对照，不参与其它结论。线性扫描版只跑到 4900 节点，再大就太慢了。"
+ "note": "网格路网仅用于规模对照，不参与其它结论。线性扫描版只跑到 4900 节点，再大就太慢了。",
+ "main_network": {
+  "nodes": 23,
+  "edges": 58,
+  "queries": 60,
+  "repeats": 60,
+  "expansions_mean": 12.03,
+  "heap_ms_mean": 0.0209,
+  "linear_ms_mean": 0.0208,
+  "linear_over_heap_x": 1.0
+ }
 }

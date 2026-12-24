@@ -34,7 +34,7 @@ class NetworkShape(unittest.TestCase):
     def test_check_fifo_actually_catches_a_violation(self):
         """构造一条长边 + 速度陡升，check_fifo 必须报错，enforce_fifo 必须修好。
 
-        这条测试的存在是因为真网上 FIFO 从不违反（最坏单边行程 < 槽宽），
+        这条测试的存在是因为 check_fifo 在真网上一条违反也看不见（违反的幅度小于采样步长），
         没有它，那两个函数就等于没被验证过。
         """
         nodes = {"a": (0.0, 0.0), "b": (8000.0, 0.0)}          # 8 km，一条边
@@ -208,7 +208,7 @@ class Reachability(unittest.TestCase):
 
 
 class PruningNotThreshold(unittest.TestCase):
-    """真正能省展开的是上界剪枝；松弛阈值省不下任何东西，且这是恒真的。"""
+    """真正能省展开的是上界剪枝；松弛阈值在本网上几乎省不下。"""
 
     def test_pruning_saves_expansions_without_losing_optimality(self):
         names = sorted(NET.nodes)
@@ -223,8 +223,8 @@ class PruningNotThreshold(unittest.TestCase):
                 pruned += p.expansions
         self.assertLess(pruned, base * 0.95, "剪枝应当实打实少展开")
 
-    def test_relax_threshold_cannot_help_by_construction(self):
-        """阈值开到 1e9（算法彻底退化）展开仍不降——它加错了位置。"""
+    def test_relax_threshold_does_not_help_on_this_network(self):
+        """阈值开到 1e9（算法彻底退化）展开仍不降——它挡不住首次入堆。"""
         names = sorted(NET.nodes)
         pairs = [(a, b) for a in names[:6] for b in names[6:12] if a != b]
         zero = huge = 0
@@ -352,8 +352,11 @@ class GPSCompensation(unittest.TestCase):
             cummax = gps.compensate(NET, traj, obs, keep, "arclength", self.PATH)
         finally:
             gps._pava = real
-        self.assertLess(gps.errors(traj, arc, keep)["gap"]["mean_m"],
-                        gps.errors(traj, cummax, keep)["gap"]["mean_m"])
+        new, old = gps.errors(traj, arc, keep), gps.errors(traj, cummax, keep)
+        self.assertLess(new["gap"]["mean_m"], old["gap"]["mean_m"])
+        # README 第 5 节引用的一对数：保留点 4.89 m -> 3.48 m
+        self.assertAlmostEqual(old["kept"]["mean_m"], 4.886, places=2)
+        self.assertAlmostEqual(new["kept"]["mean_m"], 3.475, places=2)
 
     def test_pava_is_monotone_and_length_preserving(self):
         for y in ([1, 3, 2, 4], [5, 4, 3, 2, 1], [2, 1, 4, 3, 6, 5], [1.0]):
@@ -389,7 +392,7 @@ class CommittedResults(unittest.TestCase):
         self.assertEqual(self.r["routing"]["astar_optimal"], "%d/%d" % (n, n))
 
     def test_brute_force_agreed_on_every_query_of_the_main_network(self):
-        """README and the portfolio say four solvers agree on the 600 queries. Until
+        """The README says four solvers agree on the 600 queries. Until
         2026-11-03 brute force refused graphs above 8 nodes and had only ever run on
         the 4-node counterexample, so that claim was not backed. Now it is."""
         n = self.r["routing"]["queries"]
@@ -476,7 +479,7 @@ class Robustness(unittest.TestCase):
 
 class ReadmeNumbers(unittest.TestCase):
     def test_readme_matches_the_committed_results(self):
-        """README 里出自 results/ 的数字都由 scripts/check_readme.py 回算。
+        """scripts/check_readme.py 列出的 README 数字都要对得上，大多对照 results/。
 
         同门三个仓都有这道；本仓前两轮是手工核的，核完就扔——手工核的问题不是
         当时不准，是下次改 README 时没人拦着。
@@ -504,7 +507,9 @@ class Service(unittest.TestCase):
             self.assertEqual(body["path"][-1], "dorm_c")
             self.assertGreater(body["travel_min"], 0)
             c.request("GET", "/route?from=nowhere&to=dorm_c")
-            self.assertEqual(c.getresponse().status, 400)
+            bad = c.getresponse()
+            bad.read()                                   # 不读完就关，服务端会收到 RST 并打出一串栈
+            self.assertEqual(bad.status, 400)
         finally:
             # 先关客户端再停服务：反过来会让服务端在 readline 上撞到
             # ConnectionReset，把一串栈打进测试输出。

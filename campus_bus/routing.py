@@ -54,12 +54,11 @@ def dijkstra(net: Network, src: str, dst: str, depart_min: float,
              relax_threshold: float = 0.0, prune: bool = False) -> Result:
     """分时 Dijkstra。标签是「最早到达时刻」，不是「距离」。
 
-    `relax_threshold` 是「动态松弛阈值」，**它省不下任何展开，这是它的实现
-    位置决定的、不是实验结论**：阈值加在松弛条件上，而一个节点首次被发现时
-    `cur = INF`，`INF - thr` 仍是 INF，所以它永远挡不住首次入堆；展开数的下界
-    恒等于可达节点数。把它开到 1e9（等于让算法彻底退化）展开数也几乎不变，
-    实测见 `results/bench.json` 的 `relax_threshold.rows`（README 第 4 节）。
-    留着它是为了把这个教训摆在明处，默认 0。
+    `relax_threshold` 是「动态松弛阈值」，**在本网上几乎省不下展开**：阈值加在
+    松弛条件上，而一个节点首次被发现时 `cur = INF`，`INF - thr` 仍是 INF，所以它
+    挡不住首次入堆，只会让标签变差、改变出堆次序。换一张网，次序的变化也可能省下
+    展开，所以这是实测结论，不是必然。开到 1e9（等于让算法彻底退化）展开数也几乎
+    不变，见 `results/bench.json` 的 `relax_threshold.rows`（README 第 4 节）。默认 0。
 
     `prune` 才是真正能减少展开的近似：用 A* 的可采纳启发式做**上界剪枝**
     —— 当 `arr + h(v) >= 已知的 dst 最优到达` 时，这个节点不可能改进答案，

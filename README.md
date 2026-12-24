@@ -6,8 +6,9 @@
 time-dependent shortest-path routing for a campus shuttle on a **synthetic** 23-node /
 58-edge network: heap Dijkstra, A\*, a label-correcting reference and simple-path
 enumeration, GPS gap reconstruction, four congestion predictors and a zero-dependency HTTP
-service. `scripts/check_readme.py` re-checks 158 numbers in this README against `results/`
-on every CI run (latencies are compared with the committed JSON, not re-measured).
+service. `scripts/check_readme.py` re-checks 196 numbers in this README on every CI run, most
+of them against `results/` (latencies, the scaling table and the LSTM results are compared with
+the committed JSON, not recomputed).
 
 **Findings at a glance** (synthetic network; every number in this table is pinned by `scripts/check_readme.py`):
 
@@ -17,19 +18,19 @@ on every CI run (latencies are compared with the committed JSON, not re-measured
 | 2 | "0 FIFO violations" is a sampling artefact | 8324 of 16646 slot boundaries drop; max drop 0.3145 min |
 | 3 | Four solvers agree on the main network | Dijkstra, A\*, pruned search and brute force each match the reference on 600/600 queries; A\* expands 42.48% fewer nodes |
 | 4 | The relax threshold barely changes expansions | 12.79 vs 12.83 mean expansions even at 1e9 (n = 240); upper-bound pruning saves 20.41% |
-| 5 | Map matching halves observed-point GPS error | 7.359 → 3.475 m at 18.62% actual dropout; gap-point p95 gets worse (14.137 → 16.035 m) |
+| 5 | Map matching plus isotonic regression halves observed-point GPS error (one simulated run) | 7.359 → 3.475 m at 18.62% actual dropout; gap-point p95 gets worse (14.137 → 16.035 m) |
 | 6 | Best MAE is not provably best for routing | ridge vs LSTM: +0.0146 pp, 95% CI [0.0, 0.0394], only 3/300 pairs differ |
 | 7 | The heap only pays at scale | 1.56× faster at 100 nodes, 17.03× at 4,900 |
 | — | HTTP p99 once the listen backlog fits | 0.564 / 25.6 / 18.2 ms (1 client / 16 keep-alive / 16 fresh connections) |
 
 Main limits: all data is synthetic (no real campus network or GPS traces), the predictor
-comparison is underpowered, and latencies come from one Windows machine. Sections 2, 4, 5
+comparison is underpowered, and latencies come from one Windows machine. Sections 2, 5
 and 6 each record an earlier claim of mine that the artefacts later contradicted.
 
 分时（time-dependent）校园班车路由：23 节点 / 58 有向边的动态加权图，二叉堆
 Dijkstra 与 A\*，GPS 成串丢点补偿，四个拥堵预测器的对照，以及一个零依赖的
-HTTP 服务。**每个结论都对应 `results/` 里一份可复跑的产物；README 里出自这些产物的
-数字，由 `scripts/check_readme.py` 逐个回算校验。**
+HTTP 服务。**每个结论都对应 `results/` 里一份可复跑的产物；README 里的主要数字由
+`scripts/check_readme.py` 对照这些产物核对。**
 
 ---
 
@@ -37,21 +38,20 @@ HTTP 服务。**每个结论都对应 `results/` 里一份可复跑的产物；R
 
 **这是 2026 年 9 月重建的实现，不是 2024 年那份课程作业的原件。**
 
-我在 2024 年 9 月至 12 月做过一个同名的校园巴士调度优化，当时留下的
-数字（路径求解准确率 98.7%、高峰通勤时间降 27.8%、对比 A\* 提升 11.2 个百分点、
-车辆数 12 降至 10、Docker 响应 < 50 ms、GPS 信号丢失约 15%）。**那份代码、
-数据与报告都没有留档**，本机与网盘都找不到。所以：
+我在 2024 年 9 月至 12 月做过一个同名的校园巴士调度优化，那次留下来的只有
+几个结果数字：路径求解准确率 98.7%、高峰通勤时间降 27.8%、对比 A\* 提升
+11.2 个百分点、车辆数 12 降至 10、Docker 响应 < 50 ms、GPS 信号丢失约 15%。
+**代码、数据与报告都没有留档。** 所以：
 
 - **本仓不复现那些数字，也不试图证明它们。** 它们来自真实的校内北斗轨迹，
-  数据没了就是没了。要引用只能说「2024 年课程实践的结果，原始记录未留存」。
+  数据没了就是没了。
 - **本仓重建的是方法与可核验性**：同样的图规模、同样的算法路线，把「怎么做的、
-  怎么验的、代价多大」变成能跑的代码和能查的数。「98.7% 的分母是什么」
-  「50 ms 是怎么测的」这类问题，答案在这里。
+  怎么验的、代价多大」变成能跑的代码和能查的数。
 - **路网是合成的**（`scripts/build_network.py` 一条命令确定性生成，CI 校验
-  字节级可重建），拓扑按常见校园布置构造，不是长安大学的真实路网。
+  重新生成的数值与提交的完全相同），拓扑按常见校园布置构造，不是长安大学的真实路网。
 - **速度历史也是合成的**（日周期 + 随机事件 + 噪声），不是真实观测。
 
-下面所有数字都是在这份合成数据上、在这台机器上跑出来的，`results/` 里有原文。
+下面的数字都是在合成数据上跑出来的，大部分的原始输出在 `results/` 里；延迟是在一台 Windows 电脑上测的。
 
 ---
 
@@ -63,16 +63,16 @@ Python 3.11（CI 在 ubuntu-latest 与 windows-latest 上用的版本）。
 pip install -r requirements.txt
 python scripts/build_network.py          # 生成 network/campus_graph.json
 python -m unittest discover -s tests -v  # 43 个测试
-python scripts/check_readme.py           # README 的 158 个数字逐个回算
-python bench/bench_all.py                # 四组测量 -> results/bench.json
+python scripts/check_readme.py           # README 的 196 个数字逐个核对
+python bench/bench_all.py --check        # 重算六组测量，和 results/bench.json 比对
 python -m campus_bus.service --port 8080 # 起服务
 curl "http://127.0.0.1:8080/route?from=west_gate&to=dorm_c&depart=470"
 ```
 
 ```json
-{"from": "west_gate", "to": "dorm_c", "depart_min": 470.0, "arrival_min": 476.03,
+{"from": "west_gate", "to": "dorm_c", "depart_min": 470.0, "arrival_min": 476.029,
  "travel_min": 6.029, "path": ["west_gate", "hub_w", "library", "hub_e", "dorm_c"],
- "expansions": 20, "solver": "dijkstra", "solve_ms": 0.0271}
+ "expansions": 21, "solver": "dijkstra", "solve_ms": 0.0271}
 ```
 
 同一对起终点，凌晨 2:30 出发走的是另一条路（`hub_n` 而不是 `library`）——
@@ -101,20 +101,20 @@ curl "http://127.0.0.1:8080/route?from=west_gate&to=dorm_c&depart=470"
 | 高峰档当常数 peak_profile | 0.3440% | 15.8470% | 18/300 | 4.3887% | **49.0847%** | 60/300 |
 | **按时刻查 time_dep** | **0%** | **0%** | **0/300** | **0%** | **0%** | **0/300** |
 
-**每个静态近似都在某个时段是对的、在另一个时段错得很厉害。**只看限速的策略
+**每个静态近似都有一个时段错得很厉害。** 只看限速的策略
 平峰完全正确（平峰本来就是自由流），高峰却有 46 条路选错、最差一趟多花 24%；
 把高峰档当全天常数的策略反过来，高峰还行，**平峰最差多花 49.0847%**。
 
 所以分时的价值不是"平均省了 x%"——平均值只有 1.7%。
 真正的价值是**最坏情况**：单趟最多能差 24%~49%，而且你事先不知道今天这趟会不会撞上。
-2024 年那次的"高峰通勤时间降 27.8%"没有留下计算口径，本仓不引用它。
+2024 年那次的"高峰通勤时间降 27.8%"没有留下计算口径，不拿来和这里的结果比较。
 
-**这张表在 8 个随机种子上都成立。**换种子重建整张路网（`bench/bench_robustness.py`）：
+**这张表在 8 个随机种子上都成立。** 换种子重建整张路网（`bench/bench_robustness.py`）：
 高峰 free_flow 多付 **1.28%–1.73%**、最差 **18.1%–27.5%**、选错路 **44–53/300**；
 平峰 free_flow **恒为 0**（8/8 个种子）；平峰 peak_profile 最差 **27.6%–56.5%**。
 数值随种子变，**方向一次都没变**——`tests/test_all.py::Robustness` 把方向写成了断言。
 
-**一个必须承认的局限：`free_flow` 与 `daily_mean` 两行逐字节相同。**这不是巧合，
+**一个必须承认的局限：`free_flow` 与 `daily_mean` 两行逐字节相同。** 这不是巧合，
 是生成器的产物——拥堵因子只按道路等级分三档，边间差异仅有相位与 σ=0.02 的扰动，
 所以 `daily_mean/free_flow` 的比值在同一等级内离散度只有 0.004，选路时对同类边
 完全保序，必然选出同一条路。**真实路网上这两行会分开**，这是本表最不可外推的一格。
@@ -131,9 +131,9 @@ curl "http://127.0.0.1:8080/route?from=west_gate&to=dorm_c&depart=470"
 采样步长是 2.5 min，而最大下降 **0.3145** min 远小于它。
 
 **槽宽决定的是采样器的盲区，不是剖面的性质。** 正确的说法是：分段常速剖面在槽
-边界上几乎必然违反连续 FIFO；真正让 Dijkstra 可用的不是"违反数为 0"，而是
-**违反的幅度有上界**——次优性被 `max_boundary_drop()` = 0.3145 min 界住，
-而实测 600/600 与参照实现一致。
+边界上几乎必然违反连续 FIFO，所以 Dijkstra 在这张网上没有最优性保证。它仍然可用，
+靠的是两点：违反的幅度小，单条边的到达时刻最多倒退 `max_boundary_drop()` = 0.3145 min
+（这不是整条路径次优性的上界）；实测 600/600 与不假设 FIFO 的简单路径穷举一致。
 
 8 个种子上这个故事完全一样：采样违反恒为 0、连续违反恒在 8286–8365 之间、
 最大下降 0.3145–0.5665 min 恒小于 2.5 min 的采样步长。**「结构上不可能」在任何一个
@@ -142,7 +142,7 @@ curl "http://127.0.0.1:8080/route?from=west_gate&to=dorm_c&depart=470"
 所以 `check_fifo` 的语义被我在 docstring 里重新写死了：它回答的是「在 step 分辨率
 下是否可见」，不是「是否存在」。`build_network.py` 现在把两个数一起打出来。
 
-**而 FIFO 一旦真的被违反，代价是数量级的，见下一条。**
+**而 FIFO 一旦被大幅违反，代价会很大，见下一条。**
 
 ### 3. 正确性靠的是第二个求解器——但它有一个盲区，我花了三轮才看见
 
@@ -183,14 +183,14 @@ A\* 少展开 **42.48%**，上界剪枝省下 **20.41%**，答案都一模一样
 所以上表那 600 次查询它也全部跑了一遍；第一版是对中间节点做排列，只能用在 ≤ 8 节点
 的图上，「四个求解器交叉验证」那时其实只在这张 4 节点反例上成立。
 
-### 4. 「动态松弛阈值」这个消融是无效的——不是结论无效，是实验设计无效
+### 4. 「动态松弛阈值」在这张网上几乎省不下展开，真正能省的是上界剪枝
 
 原设计里有一个动态松弛阈值：改进小于阈值就不松弛，用一点最优性换展开数。
-我跑了三个数量级、写了一整节"它不划算"，**然后发现它在数学上就不可能划算**。
+我从 0.05 试到 1.0 min，又开到 1e9 min，**在这张网上都几乎省不下展开**。
 
-阈值加在松弛条件 `arr < cur - thr` 上，而一个节点**首次**被发现时 `cur = INF`，
-`INF - thr` 仍是 INF——它永远挡不住首次入堆。展开数的下界恒等于可达节点数，
-与阈值取值无关。
+原因在它加的位置：阈值加在松弛条件 `arr < cur - thr` 上，而一个节点**首次**被发现时
+`cur = INF`，`INF - thr` 仍是 INF——它挡不住首次入堆，只能让标签变差、改变出堆次序。
+换一张网，出堆次序的变化也可能省下展开，所以这是本网上的实测结论，不是数学上的必然。
 
 n = 240 次查询（40 组 OD × 6 个出发时刻）。这和第 3 节的 600 次不是同一批，所以
 默认 Dijkstra 在这里平均展开 12.83、在第 3 节是 12.09。
@@ -207,7 +207,7 @@ n = 240 次查询（40 组 OD × 6 个出发时刻）。这和第 3 节的 600 �
 
 **真正能减少展开的近似加在别处。** 上界剪枝——当 `arr + h(v) ≥ 已知的 dst 最优到达`
 时不入堆——省下 **20.41%** 的展开，因为 h 可采纳，**最优率仍是 600/600**。
-这才是那一节本来该有的样子。8 个种子上剪枝省下 **19.9%–20.9%** 且**恒无损**，
+8 个种子上剪枝省下 **19.9%–20.9%** 且**恒无损**，
 而阈值即使开到 1e9 也从没省下超过 **0.49%**。
 
 ### 5. 一个被自己的模拟器骗过去的结论，以及改对之后的四条
@@ -239,12 +239,13 @@ n = 240 次查询（40 组 OD × 6 个出发时刻）。这和第 3 节的 600 �
 
 四条结论：
 
-- **地图匹配把观测点误差砍掉一半以上**（7.36 → 3.48 m）。这是投影消掉横向噪声的
-  直接收益，与丢不丢点无关——**第一版完全看不到这一层，因为它没有噪声。**
-- **丢失点的均值也降了**（三档都降），但 **p95 反而略差**。两种方法都不知道车在
-  停站：弧长插值仍在匀速推进，而真车停着不动。这是残留缺陷，照实写，没修。
+- **地图匹配加保序回归把观测点误差砍掉一半以上**（7.36 → 3.48 m）。投影消掉横向噪声，
+  保序回归再压掉一部分沿路方向的噪声，与丢不丢点无关——**第一版完全看不到这一层，因为它没有噪声。**
+- **丢失点的均值也降了**（三档都降）；**p95 在 15% 和 30% 两档变差，在 5% 那档变好**。
+  把 p95 拉高的点都在同一段 26 点的连丢里：车刚出站、正在加速，两种方法都按匀速插值，都会把位置算得偏前。匹配后反而更差，是因为这组噪声恰好让朴素插值的起点落在车后面，抵消了一部分误差。这里只跑了
+  一组随机噪声，不能当成方法本身的性质。
 - 单调约束**不能用 `np.maximum.accumulate`**。累积最大值只会抬高、从不下调，把对称
-  噪声整流成**系统性前偏**。换成**保序回归**（PAVA）后保留点从 4.80 m 再降到 3.48 m。
+  噪声整流成**系统性前偏**。换成**保序回归**（PAVA）后，15% 那档的保留点从 4.89 m 降到 3.48 m。
   `test_isotonic_beats_cumulative_max` 锁住这个对照。
 - **贪心地图匹配会把点永久锁死在错误的边上。** 投影原本只在"当前边及其之后"里找，
   且指针只增不减；6 m 噪声在路口足以把一个点投到下一条边，此后再也回不来——旧匹配器
@@ -298,17 +299,19 @@ n=300 时 k 要到 **4** 下界才可能离开 0；若要在 ridge 那一组的 
 `test_the_routing_ranking_must_not_be_over_read` 把"必须报 `n_differing`"写进了测试。
 
 配对自助用的是 `campus_bus/stats.py` 的**纯标准库**实现（`random.Random`），
-不是 numpy——`Generator` 的流跨大版本不承诺稳定（NEP 19），公开仓的 CI 装最新
-numpy，把 BLAS 与随机流从被校验的数字里拿掉，比事后 debug 便宜得多。
+不是 numpy——`Generator` 的流跨大版本不承诺稳定（NEP 19）。CI 现在锁定 numpy 1.24.3；
+自助重抽不用它的随机流，以后升级 numpy，同一批差值算出的区间也不会变。
 
-（LSTM 那一行要 torch，CI 不装，结果由本机跑出后提交在
-`results/bench_with_lstm.json`；不带 LSTM 的三行在 `results/bench.json`，CI 每次校验。）
+（LSTM 那一行，以及和 LSTM 相比的最后两列，都要 torch 才能重算；CI 不装 torch，这些结果由本机
+跑出后提交在 `results/bench_with_lstm.json`。另外三个模型的 MAE 与多付在 `results/bench.json`，
+CI 每次重算。）
 
-### 7. 23 节点证明不了「二叉堆优化到 O(|E|+|V|log|V|)」，所以另外测
+### 7. 23 节点看不出二叉堆的好处，所以另外测
 
-2024 年那版写「用二叉堆把复杂度优化到 O(|E| + |V| log |V|)」。这句话在 23 节点上
-**无法证伪**——总共才展开十来个节点，用列表线性扫一样快。所以把同一套代码
-放到确定性生成的网格路网上，把「堆」这一个变量单独隔离出来测
+用二叉堆取最小标签，Dijkstra 是 O((|E| + |V|) log |V|)；用列表线性扫是
+O(|E| + |V|²)。在 23 节点的主网上**看不出这个差别**：60 组 OD 都在 7:40 出发，平均只展开
+12.03 个节点，线性扫描的用时是堆版的 1.0 倍。所以把同一套代码放到确定性生成的
+网格路网上，把「堆」这一个变量单独隔离出来测
 （`dijkstra_linear` 是同一个算法但用 O(V) 线性扫描找最小标签）：
 
 | 节点 | 边 | 堆版 | 线性扫描 | 堆的加速 | A* 省下展开 | 阈值 0.25 省下 / 最优 |
@@ -316,14 +319,15 @@ numpy，把 BLAS 与随机流从被校验的数字里拿掉，比事后 debug �
 | 100 | 360 | 0.13 ms | 0.20 ms | 1.56× | 20.0% | −0.1% / 5-12 |
 | 400 | 1,520 | 0.39 ms | 1.13 ms | 2.91× | 26.8% | −0.1% / 7-12 |
 | 1,600 | 6,240 | 1.48 ms | 10.5 ms | 7.07× | 26.8% | −0.5% / 4-12 |
-| 4,900 | 19,320 | 5.82 ms | 99.0 ms | **17.03×** | 38.3% | −0.3% / 1-12 |
+| 4,900 | 19,320 | 5.82 ms | 99.0 ms | **17.03×** | 38.2% | −0.3% / 1-12 |
 | 10,000 | 39,600 | 13.1 ms | 太慢未测 | — | 35.6% | +0.7% / 1-12 |
 
 （最后一列 "省下 / 最优" 指展开节点省下的比例与 12 组查询里仍最优的次数。）
 
-三个结论：**堆的收益随规模从 1.56× 长到 17×**，在 23 节点上确实可以忽略——
-规模大了才看得出来；**A\* 的收益也随规模
-上升**（20% → 38%）且始终保持最优；**松弛阈值在任何规模上都不划算**。
+三个结论：**堆的收益随规模从 1.56×（100 节点）长到 17×（4,900 节点）**，
+在 23 节点上可以忽略；**A\* 在五个规模上少展开 20%–38% 的节点**，且始终保持
+最优（每个规模只有 12 组查询，这个幅度只能粗看）；**松弛阈值在任何规模上都
+不划算**。
 
 `python bench/bench_scaling.py`，结果在 `results/scaling.json`。网格路网只用于
 这一节的规模对照，不参与其它任何结论。
@@ -335,7 +339,7 @@ numpy，把 BLAS 与随机流从被校验的数字里拿掉，比事后 debug �
 服务用标准库 `http.server`，**运行镜像不装任何第三方包**（`Network.load`
 在没有 numpy 时自动退回纯 Python 列表；CI 的 container 任务在这个不含任何第三方包
 的镜像里起服务、发 HTTP 请求验证）。本机（Windows）HTTP 端到端往返（含 socket、
-JSON 编解码与服务端求解），`python bench/bench_service.py` 每种配置跑一次，600 个请求：
+JSON 编解码与服务端求解，没有在容器里测过），`python bench/bench_service.py` 每种配置跑一次，600 个请求：
 
 | 并发 | 连接 | listen backlog | p50 | p95 | p99 | max |
 |---|---|---|---|---|---|---|
@@ -348,7 +352,7 @@ JSON 编解码与服务端求解），`python bench/bench_service.py` 每种配�
 `< 50 ms` 在 backlog 128 的三行都成立（p99 分别是 0.564 ms、25.6 ms 与 18.2 ms）。
 求解本身 p99 只有 **0.035 ms**（见 `results/bench.json`），HTTP 往返的时间几乎都不在求解上。
 
-**这一节的上一版归因是错的。**旧表（提交 `8092344` 的 `results/service_c16_*.json`）
+**这一节的上一版归因是错的。** 旧表（提交 `8092344` 的 `results/service_c16_*.json`）
 里「16 并发、每请求新建连接」那行 p99 在 0.5 s 量级、max 约 1 s，复用连接那行也有一个
 0.5 s 的孤点；我把前者归因于 TCP 连接建立，后者写成「原因未查」。真正的原因是服务直接用了
 `ThreadingHTTPServer`，继承了 socketserver 默认的 listen backlog = 5：16 个客户端同时
@@ -376,14 +380,14 @@ docker run --rm -p 8080:8080 campus-bus
 **它是一级一级掉的，不随提速连续下降**。本网那条覆盖全校的班车环线，早高峰
 运行 26.81 min、间隔 4 min、折返 3 min：
 
-| 周期时间降幅 | 周期 (min) | 车辆数 |
+| 运行时间降幅 | 运行时间 (min) | 车辆数 |
 |---|---|---|
 | 0% | 26.81 | **8** |
 | 7% | 24.93 | 7 |
 | 22% | 20.91 | 6 |
 | 37% | 16.89 | 5 |
 
-少一辆车需要周期时间降 **6.75%**——降 6% 一辆不少，降 7% 少一辆。所以
+少一辆车需要运行时间降 **6.75%**——降 6% 一辆不少，降 7% 少一辆。所以
 「行程时间降 x%」和「少几辆车」不是一回事，必须分别交代。`campus_bus/fleet.py`
 + `tests/test_all.py::Fleet` 把这个关系锁住。
 
@@ -399,15 +403,15 @@ campus_bus/congestion.py  四个预测器 + 两把尺子
 campus_bus/policies.py    四种「选路时看到什么」的策略对照
 campus_bus/fleet.py       车队规模的天花板函数与台阶
 campus_bus/service.py     零依赖 HTTP 服务
-scripts/build_network.py  确定性生成路网（CI 校验字节级可重建）
-bench/bench_all.py        四组测量，--check 比对已提交结果
+scripts/build_network.py  确定性生成路网（CI 校验数值与提交的相同）
+bench/bench_all.py        六组测量，--check 比对已提交结果
 bench/bench_service.py    HTTP 端到端延迟
 campus_bus/stats.py       纯标准库的配对自助（不用 numpy，跨机器逐位一致）
 bench/bench_power.py      自助功效：零分歧概率与设计分辨率，--check 比对
 bench/bench_scaling.py    100 ~ 10,000 节点的规模对照
 bench/bench_robustness.py 8 个随机种子的稳健性扫描
 bench/od_pairs.json       固化的 OD 对（让结论不依赖 numpy Generator 的流稳定性）
-scripts/check_readme.py   逐个回算 README 里出自 results/ 的数字
+scripts/check_readme.py   核对它列出的 README 数字，大多对照 results/
 scripts/draw_network.py   手写 SVG 路网图
 tests/test_all.py         43 个测试（含 networkx 第三方交叉校验、非 FIFO 反例、跨种子不变量）
 results/                  上面每张表的原始 JSON
@@ -429,25 +433,16 @@ NOTICE.md                 合成数据声明与第三方依赖许可证
 
 1. **全部结论都在合成数据上**，不可外推到真实路网。最不可外推的一格是
    `free_flow` 与 `daily_mean` 逐字节相同——那是生成器只按道路等级分三档造成的。
-2. **预测器那一节的实验功效不足**：300 个配对里只有 3–6 个让模型分道扬镳，
+2. **预测器那一节的实验功效不足**：300 个配对里，和最好者选了不同路的，ridge 只有 3 个、seasonal 只有 6 个，
    "不显著"应读作"这个实验分不出来"，不是"已证明等价"。
-3. **两档 GPS 估计器都不知道车在停站**，丢失点 p95 因此劣于朴素插值。
-   这是残留缺陷，没修。
+3. **两种 GPS 补偿在丢点期间都按匀速推进**，不知道车在加减速或停站，这一点没有修。
+   第 5 节只跑了一组随机噪声，其中 15% 和 30% 两档，匹配+弧长的丢失点 p95 比朴素插值差。
 4. **延迟数字只对本机有意义**，不参与任何跨机器比对。
-5. **本仓有四节结论是我自己先前说法的更正**（FIFO 的论证、松弛阈值的消融设计、
+5. **本仓有三节结论是我自己先前说法的更正**（FIFO 的论证、
    GPS 那节的模拟器、预测器那节的结算口径），更正连同错法一起留在文里；延迟一节的
    尾部归因也在 2026-11-03 改过（见那一节）。
-6. **第一个提交（`c41fdb7`）的提交信息里有两句话现在不成立。**那条历史已经公开，
-   不改写，所以更正写在这里：
-   - 「Corrected, ridge wins on both yardsticks」——同一个提交里的
-     `results/bench_with_lstm.json` 就否掉了它：MAE 最好的是 ridge，选路上名义最好
-     的是 LSTM，而两者的差落在一个跨 0 的区间里。第 6 节的正文已改成与表一致的
-     说法，`scripts/check_readme.py` 另加了三条 argmin 断言，把「（最好）」
-     「（最差）」「名义最好」钉死在产物上——逐点比数字拦不住的正是这类
-     「表改了、结论句没跟着改」。
-   - 「CI recomputes every number in the README」——过度声明。真实范围是
-     `scripts/check_readme.py` 覆盖的那一批（条数写在本页开头，那个条数本身也在被
-     校验）；HTTP 延迟表只比对「README 的字面值 == 已提交 JSON」，不在 CI 里重测，
-     因为墙钟数跨机器不可比。
-7. 一句话：**可以说**「重建了一套分时路由与评测，把方法和代价量清楚了」；
-   **不可以说**「复现了 2024 年那次课程实践的结果」。
+6. **`scripts/check_readme.py` 只核它列出的那些数字**（条数写在本页开头，条数本身也在
+   核对之列）。HTTP 延迟表、第 7 节的规模表和 LSTM 的结果只比对「README 的字面值 ==
+   已提交的 JSON」，不在 CI 里重算：墙钟数跨机器不可比，大网格太慢，LSTM 要装 torch。
+7. 一句话：这里重建了一套分时路由与评测，写明了方法，量出了代价；它没有复现 2024 年那次
+   课程实践的结果。

@@ -1,16 +1,17 @@
 # -*- coding: utf-8 -*-
-"""跑完四组测量，把结果写进 results/。
+"""跑完六组测量，把结果写进 results/。
 
     python bench/bench_all.py            # 不含 LSTM（无需 torch）
     python bench/bench_all.py --lstm     # 含 LSTM
     python bench/bench_all.py --check    # 只校验 results/ 与新跑一致，不覆盖
 
-四组：
+六组：
   1. 路由正确性与代价：Dijkstra / A* 对参照实现的最优率、展开节点数、查询延迟
   2. 动态松弛阈值消融：省了多少展开，丢了多少最优
   3. GPS 成串丢点补偿：平面插值 vs 弧长插值
   4. 拥堵预测：四个模型的 MAE，以及**用预测速度选路后实际多付多少行程时间**
   5. 分时权重值多少：四种「选路时看到什么」的策略，一律放回真实路网结算
+  6. 车队规模的台阶：运行时间降多少才少一辆车
 """
 from __future__ import annotations
 
@@ -86,8 +87,8 @@ def od_pairs(net: Network, limit: int = 60, seed: int = 5):
     """取 OD 对。**优先读提交进仓的 bench/od_pairs.json。**
 
     原来是现场用 `np.random.default_rng(seed).choice(..., replace=False)` 抽的。
-    两个问题：① `Generator` 的流跨 numpy 大版本不承诺稳定（NEP 19），CI 上装的
-    是最新 numpy，一旦 `choice` 的实现变了，**所有 OD 全变**，routing / policies /
+    两个问题：① `Generator` 的流跨 numpy 大版本不承诺稳定（NEP 19），CI 现在锁定了
+    版本，但以后升级 numpy，一旦 `choice` 的实现变了，**所有 OD 全变**，routing / policies /
     threshold 三组结论连同 `--check` 一起红，而根因与代码无关；② 它不去重，
     seed=5 实际抽出 3 组重复 OD，`bench_routing` 因此有 30 个重复查询，而
     `policies.compare` 靠字典键意外去重了——两组口径不一致。
@@ -178,7 +179,7 @@ def bench_threshold(net: Network) -> dict:
                      "mean_loss_min": round(statistics.mean(loss), 4),
                      "max_loss_min": round(max(loss), 4)})
     # 把阈值开到天文数字：等于让算法彻底退化成「首次看到的标签即终值」。
-    # 展开数**仍然不降**，这证明这个消融在数学上就不可能有正收益。
+    # 展开数**仍然几乎不降**：在这张网上，阈值省不下展开。
     degenerate = []
     for s, t in pairs:
         for dep in DEPARTURES[:6]:
@@ -189,10 +190,10 @@ def bench_threshold(net: Network) -> dict:
                  "expansions_mean": round(statistics.mean(degenerate), 2),
                  "mean_loss_min": None, "max_loss_min": None})
     return {"rows": rows,
-            "note": ("**这个消融是无效的，而且无效性是实现位置决定的。**阈值加在松弛条件 "
+            "note": ("**在这张网上，松弛阈值几乎省不下展开。**阈值加在松弛条件 "
                      "`arr < cur - thr` 上，而节点首次被发现时 cur = INF，INF - thr 仍是 INF，"
-                     "所以它永远挡不住首次入堆——展开数的下界恒等于可达节点数。把阈值开到 1e9 "
-                     "（彻底退化）展开仍几乎不降，就是证据。真正能减少展开的是**上界剪枝**"
+                     "所以它挡不住首次入堆，只会让标签变差、改变出堆次序。阈值开到 1e9 "
+                     "（彻底退化）展开仍几乎不降。真正能减少展开的是**上界剪枝**"
                      "（dijkstra(..., prune=True)），见 routing 组的 prune_expansion_saving_pct。")}
 
 

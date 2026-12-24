@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""车队规模：从周期时间到车辆数，以及「12 → 10」需要多大的提速。
+"""车队规模：从运行时间到车辆数，以及「12 → 10」需要多大的提速。
 
 排班里最基本的一条关系：
 
@@ -19,7 +19,7 @@ def fleet_size(cycle_min: float, headway_min: float, layover_min: float = 0.0) -
 
 
 def breakeven(cycle_min: float, headway_min: float, layover_min: float = 0.0) -> dict:
-    """当前车队规模，以及少一辆车所需的周期时间与降幅。"""
+    """当前车队规模，以及少一辆车所需的运行时间与降幅。"""
     now = fleet_size(cycle_min, headway_min, layover_min)
     target = now - 1
     if target <= 0:
@@ -38,7 +38,7 @@ def breakeven(cycle_min: float, headway_min: float, layover_min: float = 0.0) ->
 
 def ladder(cycle_min: float, headway_min: float, layover_min: float = 0.0,
            span_pct: float = 40.0, step_pct: float = 1.0) -> list[dict]:
-    """把周期时间从 0 压到 span_pct%，记录车辆数每次下降的位置。"""
+    """把运行时间从 0 压到 span_pct%，记录车辆数每次下降的位置。"""
     out, last = [], None
     pct = 0.0
     while pct <= span_pct + 1e-9:

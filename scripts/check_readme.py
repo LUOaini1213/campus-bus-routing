@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把 README 里出自 `results/` 的数字逐个回算一遍，对不上就报错。
+"""核对下面列出的 README 数字，大多对照 `results/`，对不上就报错。
 
     python scripts/check_readme.py
 
@@ -57,7 +57,8 @@ def close(shown: str, expected: float) -> bool:
 
     需要吸收重跑抖动的是 `bench_all.py --check`（重跑 vs 已提交），那边留了 1e-6。
     """
-    return abs(float(shown) - expected) <= half_ulp(shown)
+    # 1e-9 只吸收二进制表示误差：26.75 展示成 26.8 时，差值算出来是 0.0500000000000007。
+    return abs(float(shown) - expected) <= half_ulp(shown) + 1e-9
 
 
 def main() -> int:
@@ -246,14 +247,32 @@ def main() -> int:
     want("功效 · 反解的配对数", r"配对数至少得 \*\*(\d+)\*\* 个",
          [power["design"]["min_pairs_at_observed_rate"]])
 
+    # 规模表整行核对：原来只核 4,900 那行的加速比，38.25% 写成 38.3% 就没被拦住。
+    small = load("scaling.json")["main_network"]
+    want("规模 · 主网上看不出差别", r"60 组 OD 都在 7:40 出发，平均只展开\s+([\d.]+) 个节点，线性扫描的用时是堆版的 ([\d.]+) 倍",
+         [small["expansions_mean"], small["linear_over_heap_x"]])
+    for row in scaling:
+        relaxed = row["threshold_0p25"]
+        head = r"\| %s \| %s \| ([\d.]+) ms \| " % (format(row["nodes"], ","), format(row["edges"], ","))
+        tail = r"([\d.]+)% \| ([−+])([\d.]+)% / (\d+)-12 \|"
+        # 产物里的 38.25 和 26.75 恰好在两个一位小数的正中间，按容差比两边都会放行，这一格改为按写法比。
+        saved = ["%.1f" % row["astar_saving_pct"], "−" if relaxed["saving_pct"] < 0 else "+", abs(relaxed["saving_pct"]),
+                 int(relaxed["optimal"].split("/")[0])]
+        if row["linear_ms_mean"] is None:
+            want("规模 · %d 节点那一行" % row["nodes"], head + r"太慢未测 \| — \| " + tail, [row["heap_ms_mean"]] + saved)
+        else:
+            want("规模 · %d 节点那一行" % row["nodes"], head + r"([\d.]+) ms \| \**([\d.]+)×\** \| " + tail,
+                 [row["heap_ms_mean"], row["linear_ms_mean"], row["heap_speedup_x"]] + saved)
     sc = {row["nodes"]: row for row in scaling}
-    want("规模 · 4900 节点堆加速", r"\| 4,900 \| [\d,]+ \| [\d.]+ ms \| [\d.]+ ms \| \*\*([\d.]+)×\*\*",
-         [sc[4900]["heap_speedup_x"]])
+    want("规模 · 结论里的加速比", r"从 ([\d.]+)×（100 节点）长到 (\d+)×（4,900 节点）",
+         [sc[100]["heap_speedup_x"], str(round(sc[4900]["heap_speedup_x"]))])
+    savings = [row["astar_saving_pct"] for row in scaling]
+    want("规模 · A\\* 少展开的范围", r"少展开 (\d+)%–(\d+)% 的节点", [str(round(min(savings))), str(round(max(savings)))])
 
     f = bench["fleet"]
     want("车队 · 周期与规模", r"运行 ([\d.]+) min、间隔 4 min、折返 3 min",
          [f["cycle_peak_min"]])
-    want("车队 · 少一辆需降", r"少一辆车需要周期时间降 \*\*([\d.]+)%\*\*",
+    want("车队 · 少一辆需降", r"少一辆车需要运行时间降 \*\*([\d.]+)%\*\*",
          [f["peak"]["reduction_needed_pct"]])
     # 车队台阶表原本一个格子都没进回算——26.81 改成 96.81 也是绿的。
     ladder = f["ladder_peak"]
@@ -265,8 +284,8 @@ def main() -> int:
              n_expected=3, idx=i - 1)
 
     # --- HTTP 延迟表 ---------------------------------------------------------
-    # 「Docker 响应 <50 ms」一节的表，覆盖最差的一张：12 个数字
-    # 一个都没进回算，实测把 17.7 写成 177、515 写成 5，check_readme 照样退出 0。
+    # 「Docker 部署响应 < 50 ms」一节的表原来覆盖最差：12 个数字一个都没进回算，
+    # 实测把 17.7 写成 177、515 写成 5，check_readme 照样退出 0。
     # 延迟值本身跨机器不可比（`bench_all.py` 的 EXEMPT_SUFFIX 就是为此），但
     # 「README 的字面值 == 已提交 JSON」这件事与本机性能无关，CI 里比它是安全的。
     c1k, c16k, c16f = (load("service_c1_keep.json"), load("service_c16_keep.json"),
@@ -325,7 +344,8 @@ def main() -> int:
           boot["ridge"]["n_differing"], 300])
     want("首屏 · 堆", r"([\d.]+)× faster at 100 nodes, ([\d.]+)× at 4,900",
          [sc[100]["heap_speedup_x"], sc[4900]["heap_speedup_x"]])
-    want("首屏 · HTTP p99", r"\| HTTP p99 once the listen backlog fits \| ([\d.]+) / ([\d.]+) / ([\d.]+) ms",
+    want("首屏 · HTTP p99", r"\| HTTP p99 once the listen backlog fits \| ([\d.]+) / ([\d.]+) / ([\d.]+) ms "
+         r"\(1 client / 16 keep-alive / 16 fresh connections\)",
          [c1k["latency_ms"]["p99"], c16k["latency_ms"]["p99"], c16f["latency_ms"]["p99"]])
 
     # README 里声明的测试个数必须等于 tests/ 里真实的测试方法数。
@@ -376,7 +396,7 @@ def main() -> int:
     # 这种自述一旦和实现脱节，就又成了一句不可核验的声明——这里把它也算进来，
     # N 必须等于这次真的核过的条数（含这两条自检本身）。
     declared = checked + 2
-    want("自述 · 中文回算条数", r"README 的 (\d+) 个数字逐个回算", [declared])
+    want("自述 · 中文回算条数", r"README 的 (\d+) 个数字逐个核对", [declared])
     want("自述 · 英文回算条数", r"re-checks (\d+) numbers", [declared])
 
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -385,7 +405,7 @@ def main() -> int:
         for p in problems:
             print("  " + p)
         return 1
-    print("ok: README 的 %d 个数字全部与 results/ 对得上（另有 %d 条结构性断言）"
+    print("ok: README 的 %d 个数字全部核对通过（大多对照 results/，另有 %d 条结构性断言）"
           % (checked, structural))
     return 0
 
